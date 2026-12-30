@@ -196,3 +196,17 @@ def test_sql_row_condition_reports_unexpected_and_missing_values(
         "missing_count": 1,
         "partial_missing_list": [1],
     }
+
+
+@parameterize_batch_for_data_sources(
+    data_source_configs=ALL_DATA_SOURCES, data=pd.DataFrame({COL_NAME: [1, 2, 3]})
+)
+def test_none_in_value_set_still_reports_values_outside_the_set(
+    batch_for_datasource: Batch,
+) -> None:
+    """A None in value_set must not hide the unexpected values on SQL engines."""
+    expectation = gxe.ExpectColumnDistinctValuesToEqualSet(column=COL_NAME, value_set=[1, 2, None])
+    result = batch_for_datasource.validate(expectation, result_format=ResultFormat.COMPLETE)
+    assert not result.success
+    assert result.result["unexpected_count"] == 1
+    assert result.result["partial_unexpected_list"] == [3]
